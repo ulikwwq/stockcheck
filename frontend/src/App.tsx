@@ -1,3 +1,4 @@
+import { StartupExperience } from "./features/onboarding/StartupExperience";
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./app/AuthContext";
@@ -24,43 +25,64 @@ function withLayout(children: ReactNode) {
 
 function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
+    <StartupExperience>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
 
-      <Route path="/" element={<ProtectedRoute>{<HomeRedirect />}</ProtectedRoute>} />
+        <Route path="/" element={<ProtectedRoute>{<HomeRedirect />}</ProtectedRoute>} />
 
-      <Route
-        path="/products"
-        element={
-          <ProtectedRoute roles={["ADMINISTRATOR", "SELLER"]}>
-            {withLayout(<ProductsPage />)}
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/sellers"
-        element={
-          <ProtectedRoute roles={["ADMINISTRATOR"]}>{withLayout(<SellersPage />)}</ProtectedRoute>
-        }
-      />
-      <Route
-        path="/history"
-        element={
-          <ProtectedRoute roles={["ADMINISTRATOR"]}>{withLayout(<AuditLogPage />)}</ProtectedRoute>
-        }
-      />
-      <Route path="/analytics" element={<ProtectedRoute roles={["ADMINISTRATOR"]}>{withLayout(<AnalyticsPage />)}</ProtectedRoute>} />
-      <Route
-        path="/profit"
-        element={<ProtectedRoute roles={["ADMINISTRATOR"]}>{withLayout(<ProfitPage />)}</ProtectedRoute>}
-      />
-      <Route
-        path="/admin/tenants"
-        element={<ProtectedRoute roles={["SUPER_ADMIN"]}>{withLayout(<TenantsPage />)}</ProtectedRoute>}
-      />
+        <Route
+          path="/products"
+          element={
+            <ProtectedRoute roles={["ADMINISTRATOR", "SELLER"]}>
+              {withLayout(<ProductsPage />)}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/sellers"
+          element={
+            <ProtectedRoute roles={["ADMINISTRATOR"]}>
+              {withLayout(<SellersPage />)}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/history"
+          element={
+            <ProtectedRoute roles={["ADMINISTRATOR"]}>
+              {withLayout(<AuditLogPage />)}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute roles={["ADMINISTRATOR"]}>
+              {withLayout(<AnalyticsPage />)}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profit"
+          element={
+            <ProtectedRoute roles={["ADMINISTRATOR"]}>
+              {withLayout(<ProfitPage />)}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/tenants"
+          element={
+            <ProtectedRoute roles={["SUPER_ADMIN"]}>
+              {withLayout(<TenantsPage />)}
+            </ProtectedRoute>
+          }
+        />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </StartupExperience>
   );
 }
 
