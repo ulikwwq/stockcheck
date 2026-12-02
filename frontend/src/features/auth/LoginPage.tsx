@@ -48,7 +48,9 @@ export function LoginPage() {
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h1 className="text-xl font-bold text-slate-900">StockCheck</h1>
         <p className="mt-1 text-sm text-slate-500">Войдите, чтобы управлять бизнесом</p>
-
+        <p className="mt-1 text-sm text-slate-500">Тестовый аккаунт:</p>
+        <p className="mt-1 text-sm text-slate-500">- Логин: testMVP</p>
+        <p className="mt-1 text-sm text-slate-500">- Пароль: 123456</p>
         <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
           {error && <Alert variant="error">{error}</Alert>}
 
