@@ -20,6 +20,8 @@ public class CorsConfig {
         configuration.setAllowedOriginPatterns(
                 List.of(
                         "https://stockcheck-alpha.vercel.app",
+                        "https://localhost",
+                        "capacitor://localhost",
                         "http://localhost:5173",
                         "http://localhost:*",
                         "http://127.0.0.1:*"
