@@ -5,6 +5,7 @@ import { useAuth } from "../../app/AuthContext";
 import { getHomeRoute } from "../../app/navigation";
 import { Button } from "../../components/Button";
 import { FormField, inputClass } from "../../components/FormField";
+import { PasswordInput } from "../../components/PasswordInput";
 import { Alert } from "../../components/Alert";
 import { ApiError } from "../../services/apiClient";
 
@@ -19,7 +20,6 @@ export function LoginPage() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -44,88 +44,67 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-bold text-slate-900">StockCheck</h1>
-        <p className="mt-1 text-sm text-slate-500">Войдите, чтобы управлять бизнесом</p>
-        <p className="mt-1 text-sm text-slate-500">Тестовый аккаунт:</p>
-        <p className="mt-1 text-sm text-slate-500">- Логин: testMVP</p>
-        <p className="mt-1 text-sm text-slate-500">- Пароль: 123456</p>
-        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-          {error && <Alert variant="error">{error}</Alert>}
+    <div className="grid min-h-dvh bg-canvas lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <aside className="hidden flex-col justify-between bg-night p-12 text-ink-on lg:flex">
+        <div className="flex items-center gap-3">
+          <img src="/logo.png" alt="" className="h-10 w-10 rounded-inner" />
+          <span className="text-lg font-semibold">StockCheck</span>
+        </div>
 
-          <FormField label="Логин" htmlFor="username" required>
-            <input
-              id="username"
-              type="text"
-              required
-              autoComplete="username"
-              autoCapitalize="none"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className={inputClass}
-              placeholder="shop_owner"
-            />
-          </FormField>
+        <div className="max-w-md">
+          <h2 className="text-3xl font-semibold">Товары, продажи и прибыль в одном журнале</h2>
+          <p className="mt-4 text-base text-ink-on-muted">
+            Остатки обновляются с каждой продажей, а владелец видит выручку и прибыль за любой день.
+          </p>
+        </div>
 
-          <FormField label="Пароль" htmlFor="password" required>
-            <div className="relative">
+        <span aria-hidden="true" />
+      </aside>
+
+      <main className="flex items-center justify-center px-4 py-10 sm:px-6">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <img src="/logo.png" alt="" className="h-10 w-10 rounded-inner" />
+            <span className="text-lg font-semibold text-ink">StockCheck</span>
+          </div>
+
+          <h1 className="text-2xl font-semibold text-ink">Вход</h1>
+          <p className="mt-1 text-sm text-muted">Войдите, чтобы управлять бизнесом</p>
+
+          <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
+            {error && <Alert variant="error">{error}</Alert>}
+
+            <FormField label="Логин" htmlFor="username" required>
               <input
+                id="username"
+                type="text"
+                required
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className={inputClass}
+                placeholder="shop_owner"
+              />
+            </FormField>
+
+            <FormField label="Пароль" htmlFor="password" required>
+              <PasswordInput
                 id="password"
-                type={showPassword ? "text" : "password"}
                 required
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={`${inputClass} pr-20`}
+                onChange={setPassword}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((shown) => !shown)}
-                className="absolute inset-y-0 right-3 flex items-center justify-center text-slate-500 hover:text-slate-900"
-                aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
-              >
-                {showPassword ? (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.8}
-                    className="h-5 w-5"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.3 2.5-2.6 3.7M6.2 6.2C3.9 7.5 2.7 9.4 2.5 12c.7 2.1 3.9 7 9.5 7 1.2 0 2.3-.2 3.3-.7"
-                    />
-                  </svg>
-                ) : (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.8}
-                    className="h-5 w-5"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"
-                    />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </FormField>
+            </FormField>
 
-          <Button type="submit" isLoading={isSubmitting} className="mt-1 w-full">
-            Войти
-          </Button>
-        </form>
-      </div>
+            <Button type="submit" isLoading={isSubmitting} className="mt-1 w-full">
+              Войти
+            </Button>
+          </form>
+        </div>
+      </main>
     </div>
   );
 }

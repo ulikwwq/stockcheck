@@ -1,119 +1,17 @@
 import type { ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
 import { useAuth } from "./AuthContext";
-import { getNavItems } from "./navigation";
-import type { NavItem } from "./navigation";
+import { getNavItems, getRoleLabel } from "./navigation";
+import { LayoutContext } from "./layoutContext";
 
-function NavIcon({ icon }: { icon: NavItem["icon"] }) {
-  const common = "h-6 w-6";
-
-  switch (icon) {
-    case "products":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className={common}
-        >
-          <path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z" strokeLinejoin="round" />
-          <path d="M3 7.5V16.5L12 21l9-4.5V7.5" strokeLinejoin="round" />
-          <path d="M12 12v9" />
-        </svg>
-      );
-
-    case "sellers":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className={common}
-        >
-          <circle cx="9" cy="8" r="3.2" />
-          <path
-            d="M2.8 20c.7-3.4 3.3-5.5 6.2-5.5s5.5 2.1 6.2 5.5"
-            strokeLinecap="round"
-          />
-          <path d="M16.5 5.2A3.2 3.2 0 1 1 16 11.5" strokeLinecap="round" />
-          <path d="M17 14.7c2.5.5 4.4 2.4 5 5.3" strokeLinecap="round" />
-        </svg>
-      );
-
-    case "history":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className={common}
-        >
-          <path d="M3 12a9 9 0 1 0 3-6.7" strokeLinecap="round" />
-          <path d="M3 4v4.5H7.5" strokeLinecap="round" strokeLinejoin="round" />
-          <path
-            d="M12 7.5V12l3 2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-
-    case "profit":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className={common}
-        >
-          <path d="M3 20h18" strokeLinecap="round" />
-          <path d="M5 20V11M11 20V6M17 20v-7" strokeLinecap="round" />
-          <path d="M14 4h5v5" strokeLinecap="round" strokeLinejoin="round" />
-          <path
-            d="M19 4 12 11l-3-3-5 5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-
-    case "business":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className={common}
-        >
-          <path d="M4 21V8l8-4 8 4v13" strokeLinejoin="round" />
-          <path d="M9 21v-6h6v6" strokeLinejoin="round" />
-        </svg>
-      );
-
-    case "analytics":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className={common}
-        >
-          <path d="M3 3v18h18" strokeLinecap="round" strokeLinejoin="round" />
-          <path
-            d="m7 14 4-4 3 3 6-7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path d="M15 6h5v5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-  }
+function BrandMark() {
+  return (
+    <span className="flex items-center gap-2.5">
+      <img src="/logo.png" alt="" className="h-8 w-8 rounded-inner" />
+      <span className="text-base font-semibold text-ink">StockCheck</span>
+    </span>
+  );
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -123,8 +21,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   if (!user) return null;
 
   const navItems = getNavItems(user.roles);
-  const displayName =
-    [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username;
+  const hasNav = navItems.length > 1;
+  const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username;
+  const roleLabel = getRoleLabel(user.roles);
 
   function handleLogout() {
     logout();
@@ -132,44 +31,101 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-        <div>
-          <p className="text-base font-bold text-slate-900">StockCheck</p>
-          <p className="text-xs text-slate-500">{displayName}</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 active:bg-slate-100"
+    <LayoutContext.Provider value={{ hasBottomNav: hasNav }}>
+      <div className="flex min-h-dvh flex-col">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-control bg-accent px-4 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
         >
-          Выйти
-        </button>
-      </header>
+          Перейти к содержимому
+        </a>
 
-      <main className="flex-1 overflow-y-auto px-4 pb-24 pt-4">{children}</main>
+        <header className="sticky top-0 z-30 border-b border-rule bg-surface">
+          <div className="mx-auto flex h-14 w-full max-w-content items-center gap-6 px-4 sm:px-6 lg:h-16 lg:px-8">
+            <BrandMark />
 
-      {navItems.length > 1 && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
-          <div className="mx-auto flex max-w-lg">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-medium transition-colors ${
-                    isActive ? "text-slate-900" : "text-slate-400"
-                  }`
-                }
+            {hasNav && (
+              <nav aria-label="Разделы" className="hidden h-full items-center gap-1 lg:flex">
+                {navItems.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `relative flex h-full items-center gap-2 px-3 text-sm font-medium transition-colors duration-micro after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full ${
+                        isActive
+                          ? "text-accent after:bg-accent"
+                          : "text-ink-2 after:bg-transparent hover:text-ink"
+                      }`
+                    }
+                  >
+                    <item.icon aria-hidden="true" className="h-[18px] w-[18px]" />
+                    {item.label}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
+
+            <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="min-w-0 text-right leading-tight">
+                <p className="max-w-[42vw] truncate text-sm font-medium text-ink lg:max-w-[16rem]">{displayName}</p>
+                {roleLabel && <p className="text-xs text-muted">{roleLabel}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex h-10 shrink-0 items-center gap-2 rounded-control px-2.5 text-sm font-medium text-ink-2 transition-colors duration-micro hover:bg-surface-2 hover:text-ink"
               >
-                <NavIcon icon={item.icon} />
-                {item.label}
-              </NavLink>
-            ))}
+                <LogOut aria-hidden="true" className="h-[18px] w-[18px]" />
+                <span className="sr-only sm:not-sr-only">Выйти</span>
+              </button>
+            </div>
           </div>
-        </nav>
-      )}
-    </div>
+        </header>
+
+        <main
+          id="main"
+          tabIndex={-1}
+          className={`mx-auto w-full max-w-content flex-1 px-4 pt-5 sm:px-6 lg:px-8 lg:pb-16 lg:pt-8 ${
+            hasNav ? "pb-bottom-nav" : "pb-8"
+          }`}
+        >
+          {children}
+        </main>
+
+        {hasNav && (
+          <nav
+            aria-label="Разделы"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+          >
+            <div className="mx-auto flex h-16 max-w-lg">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-micro ${
+                      isActive ? "text-accent" : "text-muted hover:text-ink"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-micro ${
+                          isActive ? "bg-accent-soft" : ""
+                        }`}
+                      >
+                        <item.icon aria-hidden="true" className="h-5 w-5" strokeWidth={isActive ? 2.2 : 1.8} />
+                      </span>
+                      <span className="max-w-full truncate px-1">{item.label}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        )}
+      </div>
+    </LayoutContext.Provider>
   );
 }

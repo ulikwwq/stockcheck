@@ -1,18 +1,28 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Building2, Plus, Trash2 } from "lucide-react";
 import { tenantService } from "../../services/tenantService";
 import { ApiError } from "../../services/apiClient";
 import type { Tenant } from "../../types/tenant";
 import { Button } from "../../components/Button";
 import { Modal } from "../../components/Modal";
 import { FormField, inputClass } from "../../components/FormField";
+import { PasswordInput } from "../../components/PasswordInput";
 import { Alert } from "../../components/Alert";
+import { StatusBadge } from "../../components/StatusBadge";
+import type { StatusTone } from "../../components/StatusBadge";
+import { PageHeader } from "../../components/PageHeader";
+import { ListCard } from "../../components/ListCard";
+import { DataTable } from "../../components/DataTable";
+import type { Column } from "../../components/DataTable";
+import { FloatingAction } from "../../components/FloatingAction";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { LoadingState, EmptyState, ErrorState } from "../../components/DataStates";
 import { formatDate } from "../../utils/format";
 
-function statusLabel(status: Tenant["status"]): { label: string; tone: "active" | "warning" | "danger" } {
+function statusLabel(status: Tenant["status"]): { label: string; tone: StatusTone } {
   switch (status) {
     case "ACTIVE":
-      return { label: "Активен", tone: "active" };
+      return { label: "Активен", tone: "success" };
     case "INACTIVE":
       return { label: "Заблокирован", tone: "warning" };
     case "DELETED":
@@ -20,18 +30,14 @@ function statusLabel(status: Tenant["status"]): { label: string; tone: "active" 
   }
 }
 
-function StatusBadge({ status }: { status: Tenant["status"] }) {
+function TenantStatusBadge({ status }: { status: Tenant["status"] }) {
   const { label, tone } = statusLabel(status);
-  const toneClass =
-    tone === "active"
-      ? "bg-emerald-100 text-emerald-700"
-      : tone === "warning"
-        ? "bg-amber-100 text-amber-700"
-        : "bg-red-100 text-red-700";
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${toneClass}`}>{label}</span>;
+  return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 
 export function TenantsPage() {
+  const { confirm, confirmDialog } = useConfirm();
+
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +47,6 @@ export function TenantsPage() {
   const [shopName, setShopName] = useState("");
   const [ownerUsername, setOwnerUsername] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
-  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
   const [ownerFirstName, setOwnerFirstName] = useState("");
   const [ownerLastName, setOwnerLastName] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -49,21 +54,39 @@ export function TenantsPage() {
 
   const [managingTenant, setManagingTenant] = useState<Tenant | null>(null);
   const [resetPassword, setResetPassword] = useState("");
-  const [showResetPassword, setShowResetPassword] = useState(false);
   const [newUsername, setNewUsername] = useState("");
   const [manageError, setManageError] = useState<string | null>(null);
   const [manageSuccess, setManageSuccess] = useState<string | null>(null);
-  const [manageBusy, setManageBusy] = useState(false);
+  // Which manage action is running: only its button shows a spinner, the
+  // others are just disabled.
+  const [manageAction, setManageAction] = useState<"toggle" | "username" | "password" | "delete" | null>(null);
+  const manageBusy = manageAction !== null;
 
+  // Only the newest list request may write state.
+  const loadRequestRef = useRef(0);
   const load = useCallback(() => {
+    const request = ++loadRequestRef.current;
+    const isLatest = () => request === loadRequestRef.current;
     setIsLoading(true);
     setError(null);
     tenantService
       .list()
-      .then(setTenants)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Не удалось загрузить бизнесы"))
-      .finally(() => setIsLoading(false));
+      .then((list) => {
+        if (isLatest()) setTenants(list);
+      })
+      .catch((err) => {
+        if (isLatest()) setError(err instanceof ApiError ? err.message : "Не удалось загрузить бизнесы");
+      })
+      .finally(() => {
+        if (isLatest()) setIsLoading(false);
+      });
   }, []);
+
+  // The skeleton is for the first load only: a refresh after an action keeps
+  // the list (and the row that opened the dialog, for focus) on screen, and a
+  // failed refresh keeps the last list with a notice above it.
+  const showSkeleton = isLoading && tenants.length === 0;
+  const refreshFailed = error !== null && tenants.length > 0;
 
   useEffect(() => {
     load();
@@ -126,7 +149,7 @@ export function TenantsPage() {
   async function handleToggleActive() {
     if (!managingTenant || managingTenant.status === "DELETED") return;
     setManageError(null);
-    setManageBusy(true);
+    setManageAction("toggle");
     try {
       if (managingTenant.status === "ACTIVE") {
         await tenantService.deactivate(managingTenant.id);
@@ -138,7 +161,7 @@ export function TenantsPage() {
     } catch (err) {
       setManageError(err instanceof ApiError ? err.message : "Не удалось изменить статус бизнеса");
     } finally {
-      setManageBusy(false);
+      setManageAction(null);
     }
   }
 
@@ -149,7 +172,7 @@ export function TenantsPage() {
       return;
     }
     setManageError(null);
-    setManageBusy(true);
+    setManageAction("password");
     try {
       await tenantService.resetOwnerPassword(managingTenant.id, { newPassword: resetPassword });
       setManageSuccess("Пароль владельца обновлен");
@@ -157,7 +180,7 @@ export function TenantsPage() {
     } catch (err) {
       setManageError(err instanceof ApiError ? err.message : "Не удалось сбросить пароль");
     } finally {
-      setManageBusy(false);
+      setManageAction(null);
     }
   }
 
@@ -167,10 +190,20 @@ export function TenantsPage() {
       setManageError("Введите новый логин");
       return;
     }
-    if (!window.confirm(`Изменить логин владельца на «${newUsername.trim()}»?`)) return;
+    const confirmed = await confirm({
+      title: "Изменить логин владельца?",
+      message: (
+        <>
+          Новый логин: <span className="font-semibold text-ink">{newUsername.trim()}</span>. Владелец будет входить
+          под ним.
+        </>
+      ),
+      confirmLabel: "Изменить логин",
+    });
+    if (!confirmed) return;
 
     setManageError(null);
-    setManageBusy(true);
+    setManageAction("username");
     try {
       const updated = await tenantService.changeOwnerUsername(managingTenant.id, {
         newUsername: newUsername.trim(),
@@ -181,7 +214,7 @@ export function TenantsPage() {
     } catch (err) {
       setManageError(err instanceof ApiError ? err.message : "Не удалось изменить логин");
     } finally {
-      setManageBusy(false);
+      setManageAction(null);
     }
   }
 
@@ -191,79 +224,175 @@ export function TenantsPage() {
     const tenantId = managingTenant.id;
     const tenantName = managingTenant.name;
 
-    if (
-      !window.confirm(
-        `Навсегда удалить бизнес «${tenantName}» и все его данные? Это действие необратимо.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: "Удалить бизнес навсегда?",
+      message: (
+        <>
+          Бизнес «{tenantName}» и все его данные будут удалены. <strong className="font-semibold text-danger">Это действие необратимо.</strong>
+        </>
+      ),
+      confirmLabel: "Удалить навсегда",
+      tone: "danger",
+      requireText: tenantName,
+    });
+    if (!confirmed) return;
 
     setManageError(null);
-    setManageBusy(true);
+    setManageAction("delete");
 
     try {
       await tenantService.remove(tenantId);
       setTenants((prev) => prev.filter((tenant) => tenant.id !== tenantId));
       setManagingTenant(null);
     } catch (err) {
-      setManageError(
-        err instanceof ApiError
-          ? err.message
-          : "Не удалось удалить бизнес"
-      );
+      setManageError(err instanceof ApiError ? err.message : "Не удалось удалить бизнес");
     } finally {
-      setManageBusy(false);
+      setManageAction(null);
     }
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">Бизнесы</h1>
-      </div>
+  const createDirty =
+    tenantName !== "" ||
+    shopName !== "" ||
+    ownerUsername !== "" ||
+    ownerPassword !== "" ||
+    ownerFirstName !== "" ||
+    ownerLastName !== "";
 
-      {isLoading ? (
-        <LoadingState label="Загрузка бизнесов…" />
-      ) : error ? (
-        <ErrorState message={error} />
+  const manageDirty =
+    resetPassword !== "" || (managingTenant != null && newUsername !== (managingTenant.ownerUsername ?? ""));
+
+  const columns: Column<Tenant>[] = [
+    {
+      key: "name",
+      header: "Бизнес",
+      cell: (tenant) => <span className="font-medium">{tenant.name}</span>,
+    },
+    {
+      key: "owner",
+      header: "Владелец",
+      cell: (tenant) => <span className="text-ink-2">{tenant.ownerUsername ?? "—"}</span>,
+    },
+    {
+      key: "created",
+      header: "Создан",
+      cell: (tenant) => <span className="num text-ink-2">{formatDate(tenant.createdAt)}</span>,
+    },
+    {
+      key: "status",
+      header: "Статус",
+      cell: (tenant) => <TenantStatusBadge status={tenant.status} />,
+    },
+    {
+      key: "actions",
+      header: <span className="sr-only">Действия</span>,
+      align: "right",
+      cell: (tenant) => (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            openManageModal(tenant);
+          }}
+          aria-label={`Управлять: ${tenant.name}`}
+        >
+          Управлять
+        </Button>
+      ),
+    },
+  ];
+
+  const isDeleted = managingTenant?.status === "DELETED";
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Бизнесы"
+        actions={
+          tenants.length > 0 ? (
+            <Button size="sm" icon={Plus} onClick={openCreateModal} className="hidden lg:inline-flex">
+              Создать бизнес
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {refreshFailed && (
+        <Alert variant="error" onDismiss={() => setError(null)}>
+          Не удалось обновить список, показаны прежние данные.{" "}
+          <button type="button" onClick={load} className="font-semibold underline underline-offset-2">
+            Повторить
+          </button>
+        </Alert>
+      )}
+
+      {showSkeleton ? (
+        <LoadingState label="Загрузка бизнесов…" variant="table" />
+      ) : error && !refreshFailed ? (
+        <ErrorState message={error} onRetry={load} />
       ) : tenants.length === 0 ? (
         <EmptyState
+          icon={Building2}
           title="Бизнесов пока нет"
           description="Создайте первый бизнес и учетную запись владельца."
-          action={<Button onClick={openCreateModal}>Создать бизнес</Button>}
+          action={
+            <Button icon={Plus} onClick={openCreateModal}>
+              Создать бизнес
+            </Button>
+          }
         />
       ) : (
-        <div className="flex flex-col gap-2.5">
-          {tenants.map((tenant) => (
-            <button
-              key={tenant.id}
-              type="button"
-              onClick={() => openManageModal(tenant)}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-slate-900">{tenant.name}</p>
-                <p className="text-sm text-slate-500">
-                  {tenant.ownerUsername ?? "—"} · {formatDate(tenant.createdAt)}
-                </p>
-              </div>
-              <StatusBadge status={tenant.status} />
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="hidden lg:block">
+            <DataTable
+              caption="Бизнесы"
+              columns={columns}
+              rows={tenants}
+              rowKey={(tenant) => tenant.id}
+              onRowClick={openManageModal}
+              minWidth="720px"
+            />
+          </div>
+          <ul className="flex flex-col gap-2 lg:hidden">
+            {tenants.map((tenant) => (
+              <li key={tenant.id}>
+                <ListCard
+                  onClick={() => openManageModal(tenant)}
+                  title={tenant.name}
+                  meta={
+                    <span className="flex flex-col">
+                      <span>Владелец: {tenant.ownerUsername ?? "—"}</span>
+                      <span className="num text-xs">Создан {formatDate(tenant.createdAt)}</span>
+                    </span>
+                  }
+                  aside={<TenantStatusBadge status={tenant.status} />}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       {tenants.length > 0 && (
-        <div className="fixed inset-x-0 bottom-6 z-20 flex justify-center px-4">
-          <Button onClick={openCreateModal} className="w-full max-w-lg shadow-lg">
+        <FloatingAction>
+          <Button icon={Plus} onClick={openCreateModal}>
             Создать бизнес
           </Button>
-        </div>
+        </FloatingAction>
       )}
 
-      <Modal title="Создать бизнес" isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)}>
-        <form onSubmit={handleCreate} className="flex flex-col gap-4">
+      <Modal
+        title="Создать бизнес"
+        isOpen={isCreateOpen}
+        onClose={() => {
+          if (!isSubmitting) setIsCreateOpen(false);
+        }}
+        closeDisabled={isSubmitting}
+        closeOnEsc={!createDirty && !isSubmitting}
+        closeOnBackdrop={!createDirty && !isSubmitting}
+      >
+        <form onSubmit={handleCreate} className="flex flex-col gap-5">
           {formError && <Alert variant="error">{formError}</Alert>}
 
           <FormField label="Название бизнеса" htmlFor="t-name" required>
@@ -277,202 +406,185 @@ export function TenantsPage() {
             />
           </FormField>
 
-          <FormField label="Название магазина" htmlFor="t-shop">
+          <FormField
+            label="Название магазина"
+            htmlFor="t-shop"
+            hint="Необязательно — по умолчанию совпадает с названием бизнеса"
+          >
             <input
               id="t-shop"
               value={shopName}
               onChange={(e) => setShopName(e.target.value)}
               className={inputClass}
-              placeholder="Необязательно — по умолчанию совпадает с названием бизнеса"
             />
           </FormField>
 
-          <FormField label="Логин владельца" htmlFor="t-owner-username" required>
-            <input
-              id="t-owner-username"
-              required
-              autoCapitalize="none"
-              value={ownerUsername}
-              onChange={(e) => setOwnerUsername(e.target.value)}
-              className={inputClass}
-              placeholder="coffee_admin"
-            />
-          </FormField>
+          <div className="flex flex-col gap-5 border-t border-rule pt-5">
+            <h3 className="text-sm font-semibold text-ink">Владелец</h3>
 
-          <FormField label="Пароль" htmlFor="t-owner-password" required>
-            <div className="relative">
+            <FormField label="Логин владельца" htmlFor="t-owner-username" required>
               <input
+                id="t-owner-username"
+                required
+                autoCapitalize="none"
+                spellCheck={false}
+                autoComplete="off"
+                value={ownerUsername}
+                onChange={(e) => setOwnerUsername(e.target.value)}
+                className={inputClass}
+                placeholder="coffee_admin"
+              />
+            </FormField>
+
+            <FormField label="Пароль" htmlFor="t-owner-password" required hint="Не менее 6 символов">
+              <PasswordInput
                 id="t-owner-password"
-                type={showOwnerPassword ? "text" : "password"}
                 required
                 minLength={6}
                 value={ownerPassword}
-                onChange={(e) => setOwnerPassword(e.target.value)}
-                className={`${inputClass} pr-20`}
+                onChange={setOwnerPassword}
               />
-              <button
-                type="button"
-                onClick={() => setShowOwnerPassword((shown) => !shown)}
-                className="absolute inset-y-0 right-3 text-sm font-medium text-slate-600 hover:text-slate-900"
-                aria-label={showOwnerPassword ? "Скрыть пароль" : "Показать пароль"}
-              >
-                {showOwnerPassword ? "Скрыть" : "Показать"}
-              </button>
-            </div>
-          </FormField>
+            </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Имя владельца" htmlFor="t-owner-first">
-              <input
-                id="t-owner-first"
-                value={ownerFirstName}
-                onChange={(e) => setOwnerFirstName(e.target.value)}
-                className={inputClass}
-              />
-            </FormField>
-            <FormField label="Фамилия владельца" htmlFor="t-owner-last">
-              <input
-                id="t-owner-last"
-                value={ownerLastName}
-                onChange={(e) => setOwnerLastName(e.target.value)}
-                className={inputClass}
-              />
-            </FormField>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4">
+              <FormField label="Имя владельца" htmlFor="t-owner-first">
+                <input
+                  id="t-owner-first"
+                  value={ownerFirstName}
+                  onChange={(e) => setOwnerFirstName(e.target.value)}
+                  className={inputClass}
+                />
+              </FormField>
+              <FormField label="Фамилия владельца" htmlFor="t-owner-last">
+                <input
+                  id="t-owner-last"
+                  value={ownerLastName}
+                  onChange={(e) => setOwnerLastName(e.target.value)}
+                  className={inputClass}
+                />
+              </FormField>
+            </div>
           </div>
 
-          <div className="mt-1 flex flex-col gap-2">
-            <Button type="submit" isLoading={isSubmitting} className="w-full">
-              Создать
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)} className="w-full">
+          <div className="mt-1 flex flex-col-reverse gap-2 border-t border-rule pt-5 sm:flex-row sm:justify-end">
+            <Button variant="secondary" onClick={() => setIsCreateOpen(false)} disabled={isSubmitting} className="w-full sm:w-auto">
               Отмена
+            </Button>
+            <Button type="submit" isLoading={isSubmitting} className="w-full sm:w-auto">
+              Создать бизнес
             </Button>
           </div>
         </form>
       </Modal>
 
-      <Modal title={managingTenant?.name ?? ""} isOpen={!!managingTenant} onClose={() => setManagingTenant(null)}>
+      <Modal
+        title={managingTenant?.name ?? ""}
+        description={managingTenant ? `Владелец: ${managingTenant.ownerUsername ?? "—"}` : undefined}
+        isOpen={!!managingTenant}
+        onClose={() => {
+          if (!manageBusy) setManagingTenant(null);
+        }}
+        closeDisabled={manageBusy}
+        closeOnEsc={!manageDirty && !manageBusy}
+        closeOnBackdrop={!manageDirty && !manageBusy}
+      >
         {managingTenant && (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-6">
             {manageError && <Alert variant="error">{manageError}</Alert>}
             {manageSuccess && <Alert variant="success">{manageSuccess}</Alert>}
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-500">Владелец: {managingTenant.ownerUsername ?? "—"}</p>
-              <StatusBadge status={managingTenant.status} />
-            </div>
 
-            <Button
-              type="button"
-              variant={managingTenant.status === "ACTIVE" ? "danger" : "primary"}
-              isLoading={manageBusy}
-              disabled={managingTenant.status === "DELETED"}
-              onClick={handleToggleActive}
-              className="w-full"
-            >
-              {managingTenant.status === "ACTIVE"
-                ? "Заблокировать"
-                : managingTenant.status === "INACTIVE"
-                  ? "Активировать"
-                  : "Бизнес удален"}
-            </Button>
+            <section className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-ink">Статус</h3>
+                <TenantStatusBadge status={managingTenant.status} />
+              </div>
+              {!isDeleted && (
+                <p className="text-sm text-muted">
+                  {managingTenant.status === "ACTIVE"
+                    ? "Пока бизнес заблокирован, его сотрудники не смогут войти."
+                    : "После активации сотрудники бизнеса снова смогут входить."}
+                </p>
+              )}
+              <Button
+                variant={managingTenant.status === "ACTIVE" ? "danger-soft" : "primary"}
+                isLoading={manageAction === "toggle"}
+                disabled={isDeleted || manageBusy}
+                onClick={handleToggleActive}
+                className="w-full sm:w-auto sm:self-start"
+              >
+                {managingTenant.status === "ACTIVE"
+                  ? "Заблокировать"
+                  : managingTenant.status === "INACTIVE"
+                    ? "Разблокировать"
+                    : "Бизнес удален"}
+              </Button>
+            </section>
 
-            <hr className="border-slate-100" />
-
-            <FormField label="Логин владельца" htmlFor="t-change-username">
-              <input
-                id="t-change-username"
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                className={inputClass}
-              />
-            </FormField>
-            <Button
-              type="button"
-              variant="secondary"
-              isLoading={manageBusy}
-              onClick={handleChangeUsername}
-              className="w-full"
-            >
-              Изменить логин
-            </Button>
-
-            <FormField label="Новый пароль владельца" htmlFor="t-reset-password">
-              <div className="relative">
+            <section className="flex flex-col gap-3 border-t border-rule pt-6">
+              <h3 className="text-sm font-semibold text-ink">Логин владельца</h3>
+              <FormField label="Логин" htmlFor="t-change-username">
                 <input
+                  id="t-change-username"
+                  value={newUsername}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  className={inputClass}
+                />
+              </FormField>
+              <Button
+                variant="secondary"
+                isLoading={manageAction === "username"}
+                disabled={manageBusy}
+                onClick={handleChangeUsername}
+                className="w-full sm:w-auto sm:self-start"
+              >
+                Изменить логин
+              </Button>
+            </section>
+
+            <section className="flex flex-col gap-3 border-t border-rule pt-6">
+              <h3 className="text-sm font-semibold text-ink">Пароль владельца</h3>
+              <FormField label="Новый пароль" htmlFor="t-reset-password" hint="Не менее 6 символов">
+                <PasswordInput
                   id="t-reset-password"
-                  type={showResetPassword ? "text" : "password"}
                   minLength={6}
                   value={resetPassword}
-                  onChange={(e) => setResetPassword(e.target.value)}
-                  className={`${inputClass} pr-20`}
-                  placeholder="Не менее 6 символов"
+                  onChange={setResetPassword}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowResetPassword((shown) => !shown)}
-                  className="absolute inset-y-0 right-3 flex items-center justify-center text-slate-500 hover:text-slate-900"
-                  aria-label={showOwnerPassword ? "Скрыть пароль" : "Показать пароль"}
-                >
-                  {showOwnerPassword ? (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={1.8}
-                      className="h-5 w-5"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.3 2.5-2.6 3.7M6.2 6.2C3.9 7.5 2.7 9.4 2.5 12c.7 2.1 3.9 7 9.5 7 1.2 0 2.3-.2 3.3-.7"
-                      />
-                    </svg>
-                  ) : (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={1.8}
-                      className="h-5 w-5"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"
-                      />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </FormField>
-            <Button
-              type="button"
-              variant="secondary"
-              isLoading={manageBusy}
-              onClick={handleResetPassword}
-              className="w-full"
-            >
-              Сбросить пароль
-            </Button>
+              </FormField>
+              <Button
+                variant="secondary"
+                isLoading={manageAction === "password"}
+                disabled={manageBusy}
+                onClick={handleResetPassword}
+                className="w-full sm:w-auto sm:self-start"
+              >
+                Сбросить пароль
+              </Button>
+            </section>
 
-            <hr className="border-slate-100" />
-
-            <Button
-              type="button"
-              variant="danger"
-              isLoading={manageBusy}
-              disabled={managingTenant.status === "DELETED"}
-              onClick={handleDeleteTenant}
-              className="w-full"
-            >
-              {managingTenant.status === "DELETED" ? "Бизнес удален" : "Удалить бизнес"}
-            </Button>
+            <section className="flex flex-col gap-3 border-t border-rule pt-6">
+              <h3 className="text-sm font-semibold text-danger">Удаление бизнеса</h3>
+              <p className="text-sm text-ink-2">
+                Бизнес и все его данные удаляются навсегда. Восстановить их будет нельзя.
+              </p>
+              <Button
+                variant="danger"
+                icon={Trash2}
+                isLoading={manageAction === "delete"}
+                disabled={isDeleted || manageBusy}
+                onClick={handleDeleteTenant}
+                className="w-full sm:w-auto sm:self-start"
+              >
+                {isDeleted ? "Бизнес удален" : "Удалить бизнес"}
+              </Button>
+            </section>
           </div>
         )}
       </Modal>
+
+      {confirmDialog}
     </div>
   );
 }

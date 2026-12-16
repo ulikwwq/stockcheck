@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { Camera, ImageOff, ImagePlus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Alert } from "../../components/Alert";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { productService } from "../../services/productService";
 import { ApiError } from "../../services/apiClient";
 
@@ -28,6 +30,7 @@ export function ProductPhotoField({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
 
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -63,7 +66,13 @@ export function ProductPhotoField({
 
   async function handleDeleteExisting() {
     if (!productId) return;
-    if (!window.confirm("Удалить фотографию товара?")) return;
+    const confirmed = await confirm({
+      title: "Удалить фотографию товара?",
+      message: "Фотография будет удалена сразу, не дожидаясь сохранения товара.",
+      confirmLabel: "Удалить фото",
+      tone: "danger",
+    });
+    if (!confirmed) return;
 
     setError(null);
     setIsDeleting(true);
@@ -87,64 +96,67 @@ export function ProductPhotoField({
   const displayUrl = previewUrl ?? currentImageUrl;
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <label className="text-sm font-medium text-slate-700">Фотография</label>
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium text-ink-2">Фотография</span>
 
       {error && <Alert variant="error">{error}</Alert>}
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-4">
         {displayUrl ? (
           <img
             src={displayUrl}
-            alt="Товар"
-            className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 object-cover"
+            alt={stagedFile ? "Выбранная фотография" : "Фотография товара"}
+            className="h-24 w-24 shrink-0 rounded-control border border-rule object-cover"
           />
         ) : (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">
+          <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-control border border-dashed border-rule-strong bg-surface-2 text-xs text-muted">
+            <ImageOff aria-hidden="true" className="h-5 w-5" strokeWidth={1.6} />
             Нет фото
           </div>
         )}
 
-        <div className="flex flex-1 flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             <Button
-              type="button"
               variant="secondary"
+              size="sm"
+              icon={ImagePlus}
               onClick={() => galleryInputRef.current?.click()}
-              className="!min-h-9 !px-3 !py-1.5 text-sm"
             >
               Выбрать из галереи
             </Button>
             <Button
-              type="button"
               variant="secondary"
+              size="sm"
+              icon={Camera}
               onClick={() => cameraInputRef.current?.click()}
-              className="!min-h-9 !px-3 !py-1.5 text-sm"
             >
               Сделать фото
             </Button>
           </div>
 
+          <p className="text-xs text-muted">
+            {stagedFile ? `Выбрано: ${stagedFile.name}. Загрузится при сохранении.` : "JPEG, PNG или WebP, до 8 МБ"}
+          </p>
+
           {(stagedFile || (currentImageUrl && productId)) && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1">
               {stagedFile && (
-                <button
-                  type="button"
-                  onClick={clearStaged}
-                  className="text-left text-xs font-medium text-slate-500 underline-offset-2 active:underline"
-                >
+                <Button variant="ghost" size="sm" icon={Undo2} onClick={clearStaged} className="-ml-2">
                   Отменить выбор
-                </button>
+                </Button>
               )}
               {!stagedFile && currentImageUrl && productId && (
-                <button
-                  type="button"
-                  disabled={isDeleting}
+                <Button
+                  variant="danger-ghost"
+                  size="sm"
+                  icon={Trash2}
+                  isLoading={isDeleting}
                   onClick={handleDeleteExisting}
-                  className="text-left text-xs font-medium text-red-600 underline-offset-2 active:underline disabled:opacity-50"
+                  className="-ml-2"
                 >
                   {isDeleting ? "Удаление…" : "Удалить фотографию"}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -171,6 +183,8 @@ export function ProductPhotoField({
         className="hidden"
         onChange={(e) => validateAndStage(e.target.files?.[0])}
       />
+
+      {confirmDialog}
     </div>
   );
 }
