@@ -30,3 +30,6 @@ Thumbs.db
 
 # --- TypeScript build cache ---
 *.tsbuildinfo
+
+# Performance reports: local only, never commit (public repo)
+docs/perf/
