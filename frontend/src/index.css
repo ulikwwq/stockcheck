@@ -1,3 +1,221 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · redesign: full
+ * paper: cool grey #F2F4F7 · accent: deep blue #1A47A8 · display: Inter Variable · body: Inter Variable
+ * nav: top bar from lg, bottom tabs below lg · signature: the stock ledger (quantity and money in tabular figures) · states: loading, empty, error, full
+ * axes: light/grotesk-sans/cool · posture: ledger · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S3 R5 V3 · weakest: S, a stock-and-sales tool looks like its category; leaned on the ledger itself (tabular som figures, stock state as the only colour) instead of decoration */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    /* Surfaces */
+    --color-canvas: #f2f4f7;
+    --color-surface: #ffffff;
+    --color-surface-2: #f7f8fa;
+    --color-night: #0f1c33;
+    --color-night-2: #1a2a47;
+    --color-overlay: rgb(15 27 45 / 0.48);
+
+    /* Lines */
+    --color-rule: #dde2e9;
+    --color-rule-strong: #c3cad5;
+
+    /* Text: three levels */
+    --color-ink: #0f1b2d;
+    --color-ink-2: #3f4b5f;
+    --color-muted: #5f6b7e;
+    --color-on-night: #f2f4f7;
+    --color-on-night-muted: #a9b4c6;
+
+    /* Accent: deep blue, for the primary action, the current section and selection */
+    --color-accent: #1a47a8;
+    --color-accent-hover: #143a8c;
+    --color-accent-soft: #e9effb;
+    --color-accent-ink: #ffffff;
+    --color-focus: #2a62d6;
+
+    /* Semantic states */
+    --color-success: #11754a;
+    --color-success-soft: #e5f3ec;
+    --color-success-line: #b7dfc9;
+    --color-warning: #95560a;
+    --color-warning-soft: #fcf2df;
+    --color-warning-line: #efd5a3;
+    --color-danger: #b42318;
+    --color-danger-hover: #95190f;
+    --color-danger-soft: #fcecea;
+    --color-danger-line: #f3c3bd;
+
+    /* Charts */
+    --color-chart-cost: #c98a1c;
+
+    /* Type */
+    --font-body: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+    /* Radius, one per nesting level */
+    --radius-inner: 8px;
+    --radius-control: 10px;
+    --radius-card: 14px;
+    --radius-sheet: 20px;
+    --radius-pill: 999px;
+
+    /* Shadows */
+    --shadow-1: 0 1px 2px rgb(15 27 45 / 0.06);
+    --shadow-2: 0 6px 16px -4px rgb(15 27 45 / 0.14), 0 2px 4px -2px rgb(15 27 45 / 0.08);
+    --shadow-3: 0 24px 56px -12px rgb(15 27 45 / 0.32);
+
+    /* Motion */
+    --dur-micro: 120ms;
+    --dur-short: 200ms;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Shell */
+    --bottom-nav-height: 4rem;
+
+    color-scheme: light;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--color-rule-strong) var(--color-canvas);
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss03";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    caret-color: var(--color-accent);
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [tabindex] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus {
+    outline: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer utilities {
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .skeleton {
+    background: var(--color-rule);
+    border-radius: var(--radius-inner);
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+
+  .animate-sheet-in {
+    animation: sheet-in var(--dur-short) var(--ease-out);
+  }
+
+  .animate-fade-in {
+    animation: fade-in var(--dur-short) var(--ease-out);
+  }
+
+  .pb-bottom-nav {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 1.5rem);
+  }
+
+  .bottom-above-nav {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 0.75rem);
+  }
+
+  .bottom-safe {
+    bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

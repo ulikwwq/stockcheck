@@ -1,12 +1,21 @@
 import type { ReactNode } from "react";
+import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 
-type AlertVariant = "error" | "success" | "info";
+type AlertVariant = "error" | "success" | "info" | "warning";
 
 const variantClasses: Record<AlertVariant, string> = {
-  error: "bg-red-50 text-red-700 border-red-200",
-  success: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  info: "bg-slate-50 text-slate-700 border-slate-200",
+  error: "border-danger-line bg-danger-soft text-danger",
+  success: "border-success-line bg-success-soft text-success",
+  warning: "border-warning-line bg-warning-soft text-warning",
+  info: "border-rule bg-surface-2 text-ink-2",
 };
+
+const variantIcons = {
+  error: CircleAlert,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  info: Info,
+} as const;
 
 interface AlertProps {
   variant?: AlertVariant;
@@ -15,20 +24,23 @@ interface AlertProps {
 }
 
 export function Alert({ variant = "info", children, onDismiss }: AlertProps) {
+  const Icon = variantIcons[variant];
+
   return (
     <div
       role={variant === "error" ? "alert" : "status"}
-      className={`flex items-start justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm ${variantClasses[variant]}`}
+      className={`flex items-start gap-2.5 rounded-control border px-3.5 py-3 text-sm ${variantClasses[variant]}`}
     >
-      <span>{children}</span>
+      <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1 font-medium">{children}</div>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 text-current opacity-60 hover:opacity-100"
-          aria-label="Dismiss"
+          className="-m-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full opacity-70 transition-opacity duration-micro hover:opacity-100"
+          aria-label="Скрыть сообщение"
         >
-          ✕
+          <X aria-hidden="true" className="h-4 w-4" />
         </button>
       )}
     </div>

@@ -1,10 +1,11 @@
+import { Building2, ChartColumn, History, Package, Users, Wallet } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { RoleName } from "../types/auth";
 
 export interface NavItem {
   to: string;
   label: string;
-  icon:
-    "products" | "sellers" | "history" | "profit" | "business" | "analytics";
+  icon: LucideIcon;
 }
 
 export function isOwner(roles: RoleName[]): boolean {
@@ -26,24 +27,32 @@ export function isSeller(roles: RoleName[]): boolean {
  */
 export function getNavItems(roles: RoleName[]): NavItem[] {
   if (isSuperAdmin(roles)) {
-    return [{ to: "/admin/tenants", label: "Бизнесы", icon: "business" }];
+    return [{ to: "/admin/tenants", label: "Бизнесы", icon: Building2 }];
   }
 
   if (isOwner(roles)) {
     return [
-      { to: "/products", label: "Товары", icon: "products" },
-      { to: "/sellers", label: "Продавцы", icon: "sellers" },
-      { to: "/history", label: "История", icon: "history" },
-      { to: "/profit", label: "Прибыль", icon: "profit" },
-      { to: "/analytics", label: "Аналитика", icon: "analytics" },
+      { to: "/products", label: "Товары", icon: Package },
+      { to: "/sellers", label: "Продавцы", icon: Users },
+      { to: "/history", label: "История", icon: History },
+      { to: "/profit", label: "Прибыль", icon: Wallet },
+      { to: "/analytics", label: "Аналитика", icon: ChartColumn },
     ];
   }
 
   // SELLER
-  return [{ to: "/products", label: "Товары", icon: "products" }];
+  return [{ to: "/products", label: "Товары", icon: Package }];
 }
 
 export function getHomeRoute(roles: RoleName[]): string {
   if (isSuperAdmin(roles)) return "/admin/tenants";
   return "/products";
+}
+
+/** Human label for the signed-in role, shown next to the user's name. */
+export function getRoleLabel(roles: RoleName[]): string {
+  if (isSuperAdmin(roles)) return "Супер-админ";
+  if (isOwner(roles)) return "Владелец";
+  if (isSeller(roles)) return "Продавец";
+  return "";
 }

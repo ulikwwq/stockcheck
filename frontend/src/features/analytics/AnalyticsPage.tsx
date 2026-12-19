@@ -1,10 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChartColumn, PackageSearch, Search } from "lucide-react";
 import { analyticsService } from "../../services/analyticsService";
 import { ApiError } from "../../services/apiClient";
 import type { MonthPoint, ProductHistory, Summary, TopProduct, TopSort, Totals } from "../../types/analytics";
 import { LoadingState, EmptyState, ErrorState } from "../../components/DataStates";
 import { Modal } from "../../components/Modal";
-import { inputClass } from "../../components/FormField";
+import { Alert } from "../../components/Alert";
+import { FormField, inputClass } from "../../components/FormField";
+import { PageHeader } from "../../components/PageHeader";
+import { StatCard } from "../../components/StatCard";
+import { DataTable, footerCellClass } from "../../components/DataTable";
+import { ListCard } from "../../components/ListCard";
 import { formatDate, formatMoney, formatNumber } from "../../utils/format";
 import { PRESETS, buildPeriod, type PresetKey } from "../../utils/period";
 
@@ -22,52 +28,54 @@ function delta(cur: number, prev: number): string {
   return `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 }
 
-function Card({ title, value, prev, note }: { title: string; value: number; prev: number; note?: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs text-slate-500">{title}</p>
-      <p className="mt-1 text-lg font-bold text-slate-900">{formatMoney(value)}</p>
-      <p className="text-xs text-slate-400">к прошлому периоду: {delta(value, prev)}</p>
-      {note && <p className="mt-1 text-[11px] text-slate-400">{note}</p>}
-    </div>
-  );
+function trendLabel(changePercent: number | null): string {
+  return changePercent === null ? "нет данных" : `${changePercent >= 0 ? "+" : ""}${changePercent}%`;
 }
 
-function Bars({ title, data, series }: {
-  title: string; data: MonthPoint[];
-  series: { key: keyof MonthPoint; label: string; color: string }[];
-}) {
+type BarSeries = { key: keyof MonthPoint; label: string; color: string };
+
+function Bars({ title, data, series }: { title: string; data: MonthPoint[]; series: BarSeries[] }) {
   const max = Math.max(1, ...data.flatMap((d) => series.map((s) => Math.abs(Number(d[s.key])))));
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-slate-700">{title}</p>
-        <div className="flex gap-3 text-[11px] text-slate-500">
+    <figure className="flex min-w-0 flex-col gap-4 rounded-card border border-rule bg-surface p-4 shadow-1 sm:p-5">
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span className="text-sm font-semibold text-ink">{title}</span>
+        <span className="flex flex-wrap gap-3 text-xs text-muted">
           {series.map((s) => (
-            <span key={s.label} className="flex items-center gap-1">
-              <span className={`inline-block h-2 w-2 rounded-sm ${s.color}`} />{s.label}
+            <span key={s.label} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 rounded-[3px] ${s.color}`} />
+              {s.label}
             </span>
           ))}
-        </div>
-      </div>
-      <div className="mt-3 flex h-32 items-end gap-1.5 overflow-x-auto">
-        {data.map((d) => (
-          <div key={d.month} className="flex min-w-[28px] flex-1 flex-col items-center gap-1">
-            <div className="flex h-24 w-full items-end justify-center gap-0.5">
-              {series.map((s) => {
-                const v = Number(d[s.key]);
-                return (
-                  <div key={s.label} title={`${s.label}: ${formatMoney(v)}`}
-                    className={`w-full max-w-[14px] rounded-t ${v < 0 ? "bg-red-400" : s.color}`}
-                    style={{ height: `${(Math.abs(v) / max) * 100}%` }} />
-                );
-              })}
+        </span>
+      </figcaption>
+      {data.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted">Нет данных за период</p>
+      ) : (
+        <div className="flex gap-2 overflow-x-auto" role="img" aria-label={title}>
+          {data.map((d) => (
+            <div key={d.month} className="flex min-w-[36px] flex-1 flex-col items-stretch gap-1.5">
+              <div className="flex h-32 items-end justify-center gap-0.5 border-b border-rule">
+                {series.map((s) => {
+                  const v = Number(d[s.key]);
+                  return (
+                    <div
+                      key={s.label}
+                      title={`${monthLabel(d.month)}, ${s.label}: ${formatMoney(v)}`}
+                      className={`w-full max-w-[18px] rounded-t-[4px] ${v < 0 ? "bg-danger" : s.color}`}
+                      style={{ height: `${Math.max((Math.abs(v) / max) * 100, v === 0 ? 0 : 2)}%` }}
+                    />
+                  );
+                })}
+              </div>
+              <span aria-hidden="true" className="truncate text-center text-xs text-muted">
+                {monthLabel(d.month)}
+              </span>
             </div>
-            <span className="text-[10px] text-slate-400">{monthLabel(d.month)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+    </figure>
   );
 }
 
@@ -87,6 +95,11 @@ export function AnalyticsPage() {
 
   const [history, setHistory] = useState<ProductHistory | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  // Only the latest product opened may fill the history dialog.
+  const historyRequestRef = useRef(0);
+  // Bumped by "Повторить" to refetch with the same filters.
+  const [reloadKey, setReloadKey] = useState(0);
 
   const period = useMemo(() => buildPeriod(preset, customFrom, customTo), [preset, customFrom, customTo]);
 
@@ -109,147 +122,280 @@ export function AnalyticsPage() {
       .catch((e) => { if (!cancelled) setError(e instanceof ApiError ? e.message : "Не удалось загрузить аналитику"); })
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
-  }, [period, sort, debounced]);
+  }, [period, sort, debounced, reloadKey]);
+
+  // The skeleton and the full-page error are for the first load only. A new
+  // search, sort or period keeps the current view (and the search field, so
+  // typing is not cut off by it unmounting) and dims it while loading.
+  const hasData = summary !== null;
+  const isRefreshing = isLoading && hasData;
+  const refreshFailed = error !== null && hasData;
+  const retry = () => setReloadKey((key) => key + 1);
 
   async function openHistory(p: TopProduct) {
     if (!period) return;
+    const request = ++historyRequestRef.current;
+    setHistoryError(null);
     setHistoryLoading(true);
     setHistory({ productId: p.productId, name: p.name, months: [], total: { month: null, unitsSold: 0, revenue: 0, cost: 0, grossProfit: 0 } });
     try {
-      setHistory(await analyticsService.productHistory(p.productId, period));
+      const result = await analyticsService.productHistory(p.productId, period);
+      if (request === historyRequestRef.current) setHistory(result);
     } catch (e) {
+      if (request !== historyRequestRef.current) return;
+      // A failed history must not replace the whole analytics page.
       setHistory(null);
-      setError(e instanceof ApiError ? e.message : "Не удалось загрузить историю товара");
+      setHistoryError(e instanceof ApiError ? e.message : "Не удалось загрузить историю товара");
     } finally {
-      setHistoryLoading(false);
+      if (request === historyRequestRef.current) setHistoryLoading(false);
     }
   }
 
   const cur: Totals | undefined = summary?.current;
   const prev: Totals | undefined = summary?.previous;
+  const compareHint = (value: number, previous: number) => `К прошлому периоду: ${delta(value, previous)}`;
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
-      <h1 className="text-xl font-bold text-slate-900">Аналитика</h1>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Аналитика"
+        description={period ? <span className="num">{formatDate(period.from)} — {formatDate(period.to)}</span> : undefined}
+      />
 
-      <div className="flex flex-col gap-2">
-        <select value={preset} onChange={(e) => setPreset(e.target.value as PresetKey)} className={inputClass}>
-          {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-        </select>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="sm:w-80">
+          <FormField label="Период" htmlFor="analytics-period">
+            <select
+              id="analytics-period"
+              value={preset}
+              onChange={(e) => setPreset(e.target.value as PresetKey)}
+              className={inputClass}
+            >
+              {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </select>
+          </FormField>
+        </div>
         {preset === "custom" && (
-          <div className="grid grid-cols-2 gap-2">
-            <input type="date" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} className={inputClass} />
-            <input type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} className={inputClass} />
+          <div className="grid grid-cols-2 gap-3 sm:w-96">
+            <FormField label="С" htmlFor="analytics-from">
+              <input id="analytics-from" type="date" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} className={inputClass} />
+            </FormField>
+            <FormField label="По" htmlFor="analytics-to">
+              <input id="analytics-to" type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} className={inputClass} />
+            </FormField>
           </div>
         )}
-        {period && <p className="text-xs text-slate-400">{formatDate(period.from)} — {formatDate(period.to)}</p>}
       </div>
 
-      {!period ? (
-        <EmptyState title="Выберите период" description="Укажите дату начала и окончания." />
-      ) : isLoading ? (
-        <LoadingState label="Загрузка аналитики…" />
-      ) : error ? (
-        <ErrorState message={error} />
-      ) : !cur || !prev ? null : (
-        <>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Card title="Выручка" value={cur.revenue} prev={prev.revenue} />
-            <Card title="Себестоимость" value={cur.cost} prev={prev.cost} />
-            <Card title="Валовая прибыль" value={cur.grossProfit} prev={prev.grossProfit}
-              note={cur.unknownCostUnits > 0 ? `Без учёта ${cur.unknownCostUnits} шт. без цены закупки/продажи` : undefined} />
-            <Card title="Расходы" value={cur.expenses} prev={prev.expenses} />
-            <Card title="Операционный результат (после всех расходов)" value={cur.operatingResult} prev={prev.operatingResult} />
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs text-slate-500">Продаж / единиц</p>
-              <p className="mt-1 text-lg font-bold text-slate-900">{formatNumber(cur.salesCount)} / {formatNumber(cur.unitsSold)}</p>
-            </div>
-          </div>
-
-          <Bars title="Выручка по месяцам" data={monthly} series={[{ key: "revenue", label: "Выручка", color: "bg-slate-800" }]} />
-          <Bars title="Себестоимость и валовая прибыль" data={monthly} series={[
-            { key: "cost", label: "Себестоимость", color: "bg-amber-400" },
-            { key: "grossProfit", label: "Прибыль", color: "bg-emerald-500" },
-          ]} />
-          <Bars title="Расходы по месяцам" data={monthly} series={[{ key: "expenses", label: "Расходы", color: "bg-red-400" }]} />
-
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead><tr className="border-b border-slate-100 text-xs text-slate-400">
-                <th className="px-3 py-2">Месяц</th><th className="px-3 py-2">Выручка</th><th className="px-3 py-2">Себест.</th>
-                <th className="px-3 py-2">Вал. прибыль</th><th className="px-3 py-2">Расходы</th><th className="px-3 py-2">Результат</th>
-              </tr></thead>
-              <tbody>
-                {monthly.map((m) => (
-                  <tr key={m.month} className="border-b border-slate-50 last:border-0">
-                    <td className="px-3 py-2">{monthLabel(m.month)}</td>
-                    <td className="px-3 py-2">{formatMoney(m.revenue)}</td>
-                    <td className="px-3 py-2">{formatMoney(m.cost)}</td>
-                    <td className="px-3 py-2">{formatMoney(m.grossProfit)}</td>
-                    <td className="px-3 py-2">{formatMoney(m.expenses)}</td>
-                    <td className="px-3 py-2 font-medium">{formatMoney(m.operatingResult)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold text-slate-700">Самые продаваемые товары</p>
-            <div className="grid grid-cols-2 gap-2">
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Название или артикул…" className={inputClass} />
-              <select value={sort} onChange={(e) => setSort(e.target.value as TopSort)} className={inputClass}>
-                {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
-            </div>
-            {top.length === 0 ? (
-              <EmptyState title="Продаж за период нет" />
-            ) : top.map((p) => (
-              <button key={p.productId} type="button" onClick={() => openHistory(p)}
-                className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">{p.name}</p>
-                    {p.sku && <p className="text-xs text-slate-400">{p.sku}</p>}
-                  </div>
-                  <p className="shrink-0 text-base font-bold text-slate-900">{formatNumber(p.unitsSold)} шт.</p>
-                </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Выручка {formatMoney(p.revenue)} · Себест. {formatMoney(p.cost)} · Прибыль {formatMoney(p.grossProfit)}
-                </p>
-                <p className="text-xs text-slate-400">
-                  Продаж: {p.salesCount} · Последняя: {formatDate(p.lastSaleAt)} ·{" "}
-                  {p.changePercent === null ? "динамика: нет данных" : `динамика: ${p.changePercent >= 0 ? "+" : ""}${p.changePercent}%`}
-                </p>
-              </button>
-            ))}
-          </div>
-        </>
+      {historyError && (
+        <Alert variant="error" onDismiss={() => setHistoryError(null)}>
+          {historyError}
+        </Alert>
       )}
 
-      <Modal title={history?.name ?? ""} isOpen={!!history} onClose={() => setHistory(null)}>
+      {period && refreshFailed && (
+        <Alert variant="error" onDismiss={() => setError(null)}>
+          Не удалось обновить аналитику, показаны прежние данные.{" "}
+          <button type="button" onClick={retry} className="font-semibold underline underline-offset-2">
+            Повторить
+          </button>
+        </Alert>
+      )}
+
+      {!period ? (
+        <EmptyState icon={ChartColumn} title="Выберите период" description="Укажите дату начала и окончания." />
+      ) : isLoading && !hasData ? (
+        <div className="flex flex-col gap-6">
+          <LoadingState label="Загрузка аналитики…" variant="cards" rows={6} />
+          <LoadingState label="Загрузка аналитики…" variant="table" rows={3} />
+        </div>
+      ) : error && !hasData ? (
+        <ErrorState message={error} onRetry={retry} />
+      ) : !cur || !prev ? null : (
+        <div
+          aria-busy={isRefreshing}
+          className={`flex flex-col gap-6 transition-opacity duration-micro ${isRefreshing ? "opacity-60" : ""}`}
+        >
+          <section aria-label="Итоги периода" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <StatCard label="Выручка" value={formatMoney(cur.revenue)} hint={compareHint(cur.revenue, prev.revenue)} />
+            <StatCard label="Себестоимость" value={formatMoney(cur.cost)} hint={compareHint(cur.cost, prev.cost)} />
+            <StatCard
+              label="Валовая прибыль"
+              value={formatMoney(cur.grossProfit)}
+              hint={compareHint(cur.grossProfit, prev.grossProfit)}
+              note={cur.unknownCostUnits > 0 ? `Без учёта ${cur.unknownCostUnits} шт. без цены закупки/продажи` : undefined}
+              tone={cur.grossProfit < 0 ? "danger" : "default"}
+            />
+            <StatCard label="Расходы" value={formatMoney(cur.expenses)} hint={compareHint(cur.expenses, prev.expenses)} />
+            <StatCard
+              label="Операционный результат (после всех расходов)"
+              value={formatMoney(cur.operatingResult)}
+              hint={compareHint(cur.operatingResult, prev.operatingResult)}
+              tone={cur.operatingResult < 0 ? "danger" : "success"}
+            />
+            <StatCard
+              label="Продаж / единиц"
+              value={`${formatNumber(cur.salesCount)} / ${formatNumber(cur.unitsSold)}`}
+            />
+          </section>
+
+          <section aria-label="Динамика по месяцам" className="grid gap-3 lg:grid-cols-2">
+            <div className="lg:col-span-2">
+              <Bars title="Выручка по месяцам" data={monthly} series={[{ key: "revenue", label: "Выручка", color: "bg-accent" }]} />
+            </div>
+            <Bars title="Себестоимость и валовая прибыль" data={monthly} series={[
+              { key: "cost", label: "Себестоимость", color: "bg-chart-cost" },
+              { key: "grossProfit", label: "Прибыль", color: "bg-success" },
+            ]} />
+            <Bars title="Расходы по месяцам" data={monthly} series={[{ key: "expenses", label: "Расходы", color: "bg-danger" }]} />
+          </section>
+
+          <section aria-labelledby="analytics-monthly" className="flex flex-col gap-3">
+            <h2 id="analytics-monthly" className="text-lg font-semibold text-ink">По месяцам</h2>
+            <DataTable
+              caption="Показатели по месяцам"
+              rows={monthly}
+              rowKey={(m) => m.month}
+              minWidth="640px"
+              columns={[
+                { key: "month", header: "Месяц", cell: (m) => <span className="font-medium">{monthLabel(m.month)}</span> },
+                { key: "revenue", header: "Выручка", align: "right", cell: (m) => formatMoney(m.revenue) },
+                { key: "cost", header: "Себест.", align: "right", cell: (m) => formatMoney(m.cost) },
+                { key: "gross", header: "Вал. прибыль", align: "right", cell: (m) => formatMoney(m.grossProfit) },
+                { key: "expenses", header: "Расходы", align: "right", cell: (m) => formatMoney(m.expenses) },
+                {
+                  key: "result",
+                  header: "Результат",
+                  align: "right",
+                  cell: (m) => (
+                    <span className={`font-semibold ${m.operatingResult < 0 ? "text-danger" : "text-ink"}`}>
+                      {formatMoney(m.operatingResult)}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </section>
+
+          <section aria-labelledby="analytics-top" className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <h2 id="analytics-top" className="text-lg font-semibold text-ink">Самые продаваемые товары</h2>
+              <div className="grid grid-cols-1 gap-2 sm:w-[32rem] sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <div className="relative">
+                  <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
+                  <label htmlFor="top-search" className="sr-only">Название или артикул</label>
+                  <input
+                    id="top-search"
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Название или артикул"
+                    className={`${inputClass} pl-11`}
+                  />
+                </div>
+                <label htmlFor="top-sort" className="sr-only">Сортировка</label>
+                <select id="top-sort" value={sort} onChange={(e) => setSort(e.target.value as TopSort)} className={inputClass}>
+                  {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {top.length === 0 ? (
+              <EmptyState icon={PackageSearch} title="Продаж за период нет" />
+            ) : (
+              <>
+                <div className="hidden lg:block">
+                  <DataTable
+                    caption="Самые продаваемые товары"
+                    rows={top}
+                    rowKey={(p) => p.productId}
+                    onRowClick={openHistory}
+                    minWidth="880px"
+                    columns={[
+                      {
+                        key: "name",
+                        header: "Товар",
+                        cell: (p) => (
+                          <button
+                            type="button"
+                            className="text-left font-medium text-ink hover:text-accent"
+                            aria-label={`История продаж: ${p.name}`}
+                          >
+                            {p.name}
+                            {p.sku && <span className="block text-xs font-normal text-muted">{p.sku}</span>}
+                          </button>
+                        ),
+                      },
+                      { key: "units", header: "Продано", align: "right", cell: (p) => <span className="font-semibold">{formatNumber(p.unitsSold)} шт.</span> },
+                      { key: "revenue", header: "Выручка", align: "right", cell: (p) => formatMoney(p.revenue) },
+                      { key: "cost", header: "Себест.", align: "right", cell: (p) => formatMoney(p.cost) },
+                      { key: "profit", header: "Прибыль", align: "right", cell: (p) => formatMoney(p.grossProfit) },
+                      { key: "sales", header: "Продаж", align: "right", cell: (p) => formatNumber(p.salesCount) },
+                      { key: "last", header: "Последняя", align: "right", cell: (p) => formatDate(p.lastSaleAt) },
+                      { key: "trend", header: "Динамика", align: "right", cell: (p) => trendLabel(p.changePercent) },
+                    ]}
+                  />
+                </div>
+
+                <ul className="flex flex-col gap-2 lg:hidden">
+                  {top.map((p) => (
+                    <li key={p.productId}>
+                      <ListCard
+                        onClick={() => openHistory(p)}
+                        title={p.name}
+                        meta={p.sku ?? undefined}
+                        aside={<span className="num text-base font-semibold text-ink">{formatNumber(p.unitsSold)} шт.</span>}
+                      >
+                        <dl className="num grid grid-cols-3 gap-x-3 gap-y-2 border-t border-rule pt-3 text-sm">
+                          <div><dt className="text-xs text-muted">Выручка</dt><dd className="text-ink">{formatMoney(p.revenue)}</dd></div>
+                          <div><dt className="text-xs text-muted">Себест.</dt><dd className="text-ink">{formatMoney(p.cost)}</dd></div>
+                          <div><dt className="text-xs text-muted">Прибыль</dt><dd className="text-ink">{formatMoney(p.grossProfit)}</dd></div>
+                          <div><dt className="text-xs text-muted">Продаж</dt><dd className="text-ink">{p.salesCount}</dd></div>
+                          <div><dt className="text-xs text-muted">Последняя</dt><dd className="text-ink">{formatDate(p.lastSaleAt)}</dd></div>
+                          <div><dt className="text-xs text-muted">Динамика</dt><dd className="text-ink">{trendLabel(p.changePercent)}</dd></div>
+                        </dl>
+                      </ListCard>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      <Modal title={history?.name ?? ""} description="Продажи товара по месяцам за выбранный период" isOpen={!!history} onClose={() => {
+        historyRequestRef.current += 1;
+        setHistory(null);
+        setHistoryLoading(false);
+      }} widthClassName="sm:max-w-2xl">
         {historyLoading || !history ? (
-          <LoadingState />
+          <LoadingState variant="table" rows={3} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] text-left text-sm">
-              <thead><tr className="border-b border-slate-100 text-xs text-slate-400">
-                <th className="py-2">Месяц</th><th>Шт.</th><th>Выручка</th><th>Себест.</th><th>Прибыль</th>
-              </tr></thead>
-              <tbody>
-                {history.months.map((m) => (
-                  <tr key={m.month!} className="border-b border-slate-50">
-                    <td className="py-2">{monthLabel(m.month!)}</td><td>{m.unitsSold}</td>
-                    <td>{formatMoney(m.revenue)}</td><td>{formatMoney(m.cost)}</td><td>{formatMoney(m.grossProfit)}</td>
-                  </tr>
-                ))}
-                <tr className="font-semibold">
-                  <td className="py-2">Итого</td><td>{history.total.unitsSold}</td>
-                  <td>{formatMoney(history.total.revenue)}</td><td>{formatMoney(history.total.cost)}</td><td>{formatMoney(history.total.grossProfit)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption={`История продаж: ${history.name}`}
+            variant="bare"
+            dense
+            minWidth="460px"
+            rows={history.months}
+            rowKey={(m) => m.month!}
+            columns={[
+              { key: "month", header: "Месяц", cell: (m) => monthLabel(m.month!) },
+              { key: "units", header: "Шт.", align: "right", cell: (m) => formatNumber(m.unitsSold) },
+              { key: "revenue", header: "Выручка", align: "right", cell: (m) => formatMoney(m.revenue) },
+              { key: "cost", header: "Себест.", align: "right", cell: (m) => formatMoney(m.cost) },
+              { key: "profit", header: "Прибыль", align: "right", cell: (m) => formatMoney(m.grossProfit) },
+            ]}
+            footer={
+              <tr>
+                <td className={footerCellClass("left", true)}>Итого</td>
+                <td className={footerCellClass("right", true)}>{formatNumber(history.total.unitsSold)}</td>
+                <td className={footerCellClass("right", true)}>{formatMoney(history.total.revenue)}</td>
+                <td className={footerCellClass("right", true)}>{formatMoney(history.total.cost)}</td>
+                <td className={footerCellClass("right", true)}>{formatMoney(history.total.grossProfit)}</td>
+              </tr>
+            }
+          />
         )}
       </Modal>
     </div>
