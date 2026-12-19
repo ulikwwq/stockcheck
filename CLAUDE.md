@@ -1,5 +1,9 @@
 # StockCheck
 
+## Git
+- Никогда не коммить и не пушь в main. Каждая задача — ветка от актуального origin/main, пуш ветки и PR.
+  docs/perf в git не добавлять.
+
 ## Правила оптимизации производительности
 - Отчёты: docs/perf/ — backend-audit.md, startup-report.md, postgres-audit.md,
   supabase-network-report.md; сводка находок — docs/perf/README.md.
