@@ -1,6 +1,8 @@
 -- StockCheck benchmark reference dataset (synthetic). Run ONLY against a dedicated benchmark database
--- AFTER the application has applied its Flyway migrations. Usage:
---   psql "$BENCH_DB_URL" -v ON_ERROR_STOP=1 -v bench_hash="$BENCH_BCRYPT_HASH" -f stockcheck-bench-seed.sql
+-- AFTER the application has applied its Flyway migrations. Preferred (refuses Supabase hosts):
+--   BENCH_MODE=seed ./stockcheck-bench.sh
+-- or directly with psql (libpq URL, not the JDBC one):
+--   psql "$BENCH_PSQL_URL" -v ON_ERROR_STOP=1 -v bench_hash="$BENCH_BCRYPT_HASH" -f stockcheck-bench-seed.sql
 -- BENCH_BCRYPT_HASH = bcrypt hash of a benchmark-only password (cost 10). All seeded users share it.
 -- Logins: owner of the large business = u1_1, sellers = u1_2 .. u1_10. Business 1 is the large tenant.
 SET synchronous_commit = off;
