@@ -1,5 +1,7 @@
 package com.stockcheck.backend.role;
 
+import com.stockcheck.backend.TestcontainersConfiguration;
+import org.springframework.context.annotation.Import;
 import com.stockcheck.backend.tenant.Tenant;
 import com.stockcheck.backend.tenant.TenantRepository;
 import com.stockcheck.backend.user.User;
@@ -18,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(TestcontainersConfiguration.class)
 class UserRoleRepositoryTest {
 
     @Autowired

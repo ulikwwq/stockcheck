@@ -4,6 +4,19 @@
 - Никогда не коммить и не пушь в main. Каждая задача — ветка от актуального origin/main, пуш ветки и PR.
   docs/perf в git не добавлять.
 
+## Сборка и прод
+- Сборка: JDK 25, запущенный Docker Desktop, `./gradlew build` в папке backend/.
+  Тесты с БД сами поднимают postgres:17 через Testcontainers (общий контейнер,
+  `TestcontainersConfiguration` в тестах); внешний PostgreSQL и DB_URL не нужны.
+  CI: .github/workflows/backend.yml (при изменениях в backend/**).
+- Прод: Render (бесплатный тариф, засыпает при простое). Автодеплой не работает —
+  деплой вручную после мёржа. Образ запускается с профилем prod: без надёжного
+  JWT_SECRET (≥ 32 байт, не значение по умолчанию) приложение не стартует.
+- База на проде: Supabase session pooler, регион ap-southeast-2. Пул Hikari на проде
+  ограничен переменными Render: maximum-pool-size 4, minimum-idle 1. При изменении
+  настроек Hikari в коде не поднимай эти значения выше: пулер Supabase держит мало
+  соединений, при 10 прод не стартовал.
+
 ## Правила оптимизации производительности
 - Отчёты: docs/perf/ — backend-audit.md, startup-report.md, postgres-audit.md,
   supabase-network-report.md; сводка находок — docs/perf/README.md.

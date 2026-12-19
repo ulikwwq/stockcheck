@@ -1,5 +1,6 @@
 package com.stockcheck.backend.tenant;
 
+import com.stockcheck.backend.TestcontainersConfiguration;
 import com.stockcheck.backend.product.Product;
 import com.stockcheck.backend.product.ProductRepository;
 import com.stockcheck.backend.shop.Shop;
@@ -25,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(TenantPurgeService.class)
+@Import({TestcontainersConfiguration.class, TenantPurgeService.class})
 class TenantPurgeServiceTest {
 
     @Autowired

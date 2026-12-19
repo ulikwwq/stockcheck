@@ -1,5 +1,7 @@
 package com.stockcheck.backend.inventory;
 
+import com.stockcheck.backend.TestcontainersConfiguration;
+import org.springframework.context.annotation.Import;
 import com.stockcheck.backend.product.Product;
 import com.stockcheck.backend.product.ProductRepository;
 import com.stockcheck.backend.shop.Shop;
@@ -20,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(TestcontainersConfiguration.class)
 class StockMovementRepositoryTest {
 
     @Autowired
