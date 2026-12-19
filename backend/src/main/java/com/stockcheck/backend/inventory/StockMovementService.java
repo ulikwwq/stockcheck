@@ -24,7 +24,7 @@ public class StockMovementService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated tenant context is required"));
 
         if (productId != null) {
-            return stockMovementRepository.findByProductIdOrderByCreatedAtDesc(productId).stream()
+            return stockMovementRepository.findByProductIdAndTenantId(productId, tenantId).stream()
                     .map(StockMovementResponse::fromEntity)
                     .toList();
         }

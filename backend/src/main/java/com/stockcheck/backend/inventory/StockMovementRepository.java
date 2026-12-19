@@ -11,7 +11,8 @@ import java.util.UUID;
 
 public interface StockMovementRepository extends JpaRepository<StockMovement, UUID> {
 
-    List<StockMovement> findByProductIdOrderByCreatedAtDesc(UUID productId);
+    @Query("SELECT sm FROM StockMovement sm JOIN FETCH sm.product p JOIN FETCH p.shop s WHERE p.id = :productId AND s.tenant.id = :tenantId ORDER BY sm.createdAt DESC")
+    List<StockMovement> findByProductIdAndTenantId(@Param("productId") UUID productId, @Param("tenantId") UUID tenantId);
 
     @Query("SELECT sm FROM StockMovement sm JOIN FETCH sm.product p JOIN FETCH p.shop s WHERE s.tenant.id = :tenantId ORDER BY sm.createdAt DESC")
     List<StockMovement> findByTenantId(@Param("tenantId") UUID tenantId);
