@@ -1,5 +1,7 @@
 package com.stockcheck.backend.shop;
 
+import com.stockcheck.backend.TestcontainersConfiguration;
+import org.springframework.context.annotation.Import;
 import com.stockcheck.backend.tenant.Tenant;
 import com.stockcheck.backend.tenant.TenantRepository;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(TestcontainersConfiguration.class)
 class ShopRepositoryTest {
 
     @Autowired
