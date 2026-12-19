@@ -3,7 +3,6 @@ package com.stockcheck.backend.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Service;
 
@@ -25,17 +24,7 @@ public class JwtService {
     }
 
     private SecretKey getSecretKey(String secret) {
-        byte[] keyBytes;
-        try {
-            keyBytes = java.util.HexFormat.of().parseHex(secret);
-        } catch (IllegalArgumentException e) {
-            try {
-                keyBytes = Decoders.BASE64.decode(secret);
-            } catch (Exception ex) {
-                keyBytes = secret.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            }
-        }
-        return Keys.hmacShaKeyFor(keyBytes);
+        return Keys.hmacShaKeyFor(JwtSecrets.decode(secret));
     }
 
     public String generateToken(StockcheckPrincipal principal) {
